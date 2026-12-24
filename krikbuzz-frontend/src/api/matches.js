@@ -28,3 +28,21 @@ export function fetchMyPredictions(matchId) {
 export function fetchLeaderboard(matchId) {
   return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/leaderboard`)
 }
+
+export function fetchChatMessages(matchId, limit = 50) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/chat?limit=${limit}`)
+}
+
+export function sendChatMessage(matchId, text) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/chat`, {
+    method: 'POST',
+    body: { text },
+  })
+}
+
+export function askMatch(matchId, question) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/ask`, {
+    method: 'POST',
+    body: { question },
+  })
+}

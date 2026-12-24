@@ -6,6 +6,7 @@ const connectDB = require("./config/database");
 const { startSimulator, stopSimulator } = require("./simulator/simulator.scheduler");
 const { initWebSocket, broadcastBall } = require("./websocket/websocket.server");
 const { scoreCompletedOver } = require("./modules/predictions/prediction.service");
+const { attachCommentaryInBackground } = require("./modules/commentary/commentary.service");
 
 const PORT = process.env.PORT || 5000;
 
@@ -19,7 +20,10 @@ const startServer = async () => {
     server.listen(PORT, async () => {
       console.log(`Server running on port ${PORT}`);
       await startSimulator({
-        onBall: (ball, match) => broadcastBall(ball, match),
+        onBall: (ball, match) => {
+          broadcastBall(ball, match);
+          attachCommentaryInBackground(ball);
+        },
         onOverComplete: async (overInfo) => {
           try {
             await scoreCompletedOver(overInfo);

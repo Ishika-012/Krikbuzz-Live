@@ -38,23 +38,7 @@ export default function ScoreboardCard({
   const legalInOver = thisOverBalls.filter((b) => b.isLegal).length
   const emptySlots = Math.max(0, 6 - legalInOver)
 
-  const latestCommentary = latestBall?.commentary || (
-    latestBall
-      ? `${latestBall.bowler} to ${latestBall.batter} — ${
-          latestBall.wicket
-            ? 'WICKET!'
-            : latestBall.outcome === 'six'
-            ? 'SIX! Big strike!'
-            : latestBall.outcome === 'four'
-            ? 'FOUR! Boundary!'
-            : latestBall.outcome === 'extra'
-            ? `${latestBall.extraType === 'noball' ? 'No ball' : 'Wide'} (+${latestBall.totalRuns})`
-            : latestBall.totalRuns === 0
-            ? 'Dot ball.'
-            : `${latestBall.totalRuns} run${latestBall.totalRuns === 1 ? '' : 's'}.`
-        }`
-      : 'Waiting for the first delivery...'
-  )
+  const latestCommentary = latestBall?.commentary || '...'
 
   return (
     <section

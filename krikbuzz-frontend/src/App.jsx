@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
-import MatchesPage from './pages/MatchesPage'
+import Home from './pages/Home'
 import MatchDetailPage from './pages/MatchDetailPage'
 
 export default function App() {
@@ -10,7 +10,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<MatchesPage />} />
+          <Route path="/" element={<Home />} />
           <Route path="/match/:id" element={<MatchDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />

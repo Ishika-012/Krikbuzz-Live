@@ -35,11 +35,21 @@ function writeLastSeq(matchId, seq) {
   }
 }
 
-export function useMatchSocket(matchId, onBall, enabled = true) {
+export function useMatchSocket(
+  matchId,
+  onBall,
+  enabled = true,
+  onChat = null,
+  onCommentary = null
+) {
   const [status, setStatus] = useState('disconnected') // 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
   const lastSeqRef = useRef(readLastSeq(matchId))
   const onBallRef = useRef(onBall)
+  const onChatRef = useRef(onChat)
+  const onCommentaryRef = useRef(onCommentary)
   onBallRef.current = onBall
+  onChatRef.current = onChat
+  onCommentaryRef.current = onCommentary
 
   // Load saved seq when switching matches so returning users only catch up missed balls
   useEffect(() => {
@@ -81,6 +91,10 @@ export function useMatchSocket(matchId, onBall, enabled = true) {
               writeLastSeq(matchId, payload.seq)
             }
             onBallRef.current?.(payload)
+          } else if (payload.type === 'chat') {
+            onChatRef.current?.(payload)
+          } else if (payload.type === 'commentary') {
+            onCommentaryRef.current?.(payload)
           }
         } catch {
           // Ignore malformed payloads

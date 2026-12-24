@@ -22,7 +22,7 @@ export default function PredictPanel({
   const totalPoints = scoredPredictions.reduce((sum, p) => sum + (p.points || 0), 0)
 
   return (
-    <div role="tabpanel" aria-label="Predict" className="p-4 sm:p-5 space-y-5">
+    <div role="tabpanel" aria-label="Predict" className="p-4 sm:p-5 space-y-5 h-[340px] overflow-y-auto">
       {/* Next Full Over Picker */}
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">

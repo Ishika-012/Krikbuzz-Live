@@ -66,7 +66,18 @@ function getTeamLineup(teamKey) {
 
 async function ensureDemoMatch() {
   const existing = await Match.findOne({ matchId: "demo" });
-  if (existing) return existing;
+  if (existing) {
+    // Self-heal lastSeq if a previous process stopped between Ball.create and match.save
+    const latestBall = await Ball.findOne({ matchId: "demo" })
+      .sort({ seq: -1 })
+      .select("seq")
+      .lean();
+    if (latestBall && latestBall.seq > (existing.lastSeq || 0)) {
+      existing.lastSeq = latestBall.seq;
+      await existing.save();
+    }
+    return existing;
+  }
 
   const batting = TEAMS.IND;
   const bowling = TEAMS.AUS;

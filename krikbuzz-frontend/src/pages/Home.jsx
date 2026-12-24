@@ -24,7 +24,7 @@ const FEATURES = [
   },
 ]
 
-export default function MatchesPage() {
+export default function Home() {
   const { user, token } = useAuth()
   const navigate = useNavigate()
 

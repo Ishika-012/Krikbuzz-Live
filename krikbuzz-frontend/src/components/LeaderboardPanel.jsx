@@ -8,7 +8,7 @@ export default function LeaderboardPanel({
   onRefresh,
 }) {
   return (
-    <div role="tabpanel" aria-label="Leaderboard" className="p-4 space-y-3 min-h-[240px]">
+    <div role="tabpanel" aria-label="Leaderboard" className="p-4 space-y-3 h-[340px] flex flex-col">
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">
           Top Fans
@@ -51,7 +51,7 @@ export default function LeaderboardPanel({
           No scored predictions yet. Lock a prediction for the next over to appear here!
         </div>
       ) : (
-        <div className="space-y-2 max-h-[420px] overflow-y-auto">
+        <div className="space-y-2 flex-1 overflow-y-auto">
           {rows.map((row) => {
             const isMe = currentUserId && row.userId === currentUserId
             const rankStyle =

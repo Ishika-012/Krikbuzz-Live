@@ -19,7 +19,7 @@ export default function QuickPredictStrip({
 }) {
   if (lockedBucket) {
     return (
-      <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="predict-slide-in bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
           <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           Locked: {lockedBucket} runs for Innings {innings}, Over {targetOver}
@@ -38,7 +38,7 @@ export default function QuickPredictStrip({
   return (
     <section
       aria-label={`Predict runs for Over ${targetOver}`}
-      className="bg-white border border-[#FECACA] rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3"
+      className="predict-slide-in bg-white border border-[#FECACA] rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3"
     >
       <div className="flex items-start justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 flex-wrap min-w-0">

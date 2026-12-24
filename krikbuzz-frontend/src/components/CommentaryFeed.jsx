@@ -1,18 +1,5 @@
 import BallBadge from './BallBadge'
 
-function formatFallbackLine(ball) {
-  if (ball.wicket || ball.outcome === 'wicket') {
-    return `WICKET! ${ball.batter} is dismissed${ball.dismissalType ? ` (${ball.dismissalType})` : ''}.`
-  }
-  if (ball.outcome === 'six') return `SIX! ${ball.batter} sends it sailing over the boundary.`
-  if (ball.outcome === 'four') return `FOUR! ${ball.batter} finds the fence cleanly.`
-  if (ball.outcome === 'extra') {
-    return `${ball.extraType === 'noball' ? 'No ball' : 'Wide'} bowled — ${ball.totalRuns} extra run${ball.totalRuns === 1 ? '' : 's'}.`
-  }
-  if (ball.totalRuns === 0) return `Dot ball — tight line from ${ball.bowler}.`
-  return `${ball.totalRuns} run${ball.totalRuns === 1 ? '' : 's'} taken by ${ball.batter}.`
-}
-
 export default function CommentaryFeed({ balls, loading }) {
   if (loading) {
     return (
@@ -40,7 +27,7 @@ export default function CommentaryFeed({ balls, loading }) {
   }
 
   return (
-    <div className="divide-y divide-slate-100 max-h-[460px] overflow-y-auto">
+    <div className="divide-y divide-slate-100 h-[340px] overflow-y-auto">
       {balls.map((ball, idx) => {
         const prevBall = balls[idx - 1]
         const showOverDivider =
@@ -87,7 +74,9 @@ export default function CommentaryFeed({ balls, loading }) {
                   )}
                 </div>
                 <p className="text-sm text-slate-700 mt-0.5 leading-snug">
-                  {ball.commentary || formatFallbackLine(ball)}
+                  {ball.commentary || (
+                    <span className="text-xs italic text-slate-400">...</span>
+                  )}
                 </p>
               </div>
             </div>

@@ -4,16 +4,16 @@ import {
   AlertCircle,
   ArrowLeft,
   Loader2,
-  MessageSquare,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
 import {
+  fetchChatMessages,
   fetchLeaderboard,
   fetchMatches,
   fetchMyPredictions,
+  sendChatMessage,
   simulateNextBall,
   submitPrediction,
 } from '../api/matches'
@@ -24,6 +24,8 @@ import QuickPredictStrip from '../components/QuickPredictStrip'
 import CommentaryFeed from '../components/CommentaryFeed'
 import PredictPanel from '../components/PredictPanel'
 import LeaderboardPanel from '../components/LeaderboardPanel'
+import ChatPanel from '../components/ChatPanel'
+import AskMatchPanel from '../components/AskMatchPanel'
 
 const BALLS_CACHE_LIMIT = 120
 
@@ -88,6 +90,13 @@ export default function MatchDetailPage() {
   const [loadingLeaderboard, setLoadingLeaderboard] = useState(false)
   const [leaderboardError, setLeaderboardError] = useState('')
 
+  // Live Chat
+  const [chatMessages, setChatMessages] = useState([])
+  const [loadingChat, setLoadingChat] = useState(false)
+  const [chatError, setChatError] = useState('')
+  const [chatSendError, setChatSendError] = useState('')
+  const [chatSending, setChatSending] = useState(false)
+
   // Playback queue so multiple missed balls step through visibly (~1s each)
   const replayQueueRef = useRef([])
   const replayTimerRef = useRef(null)
@@ -146,6 +155,20 @@ export default function MatchDetailPage() {
     }
   }, [])
 
+  const loadChatMessages = useCallback(async (id) => {
+    if (!id) return
+    setLoadingChat(true)
+    setChatError('')
+    try {
+      const data = await fetchChatMessages(id)
+      setChatMessages(Array.isArray(data?.messages) ? data.messages : [])
+    } catch (err) {
+      setChatError(err.message || 'Could not load chat messages.')
+    } finally {
+      setLoadingChat(false)
+    }
+  }, [])
+
   useEffect(() => {
     if (!token || !matchId) return
     const cached = readCachedBalls(matchId)
@@ -155,10 +178,12 @@ export default function MatchDetailPage() {
     setLoadingBalls(savedSeq === 0 || cached.length === 0)
     setActionError('')
     setPredError('')
+    setChatSendError('')
     loadMatch()
     loadMyPredictions(matchId)
     loadLeaderboard(matchId)
-  }, [token, matchId, loadMatch, loadMyPredictions, loadLeaderboard])
+    loadChatMessages(matchId)
+  }, [token, matchId, loadMatch, loadMyPredictions, loadLeaderboard, loadChatMessages])
 
   const applyBallToUi = useCallback(
     (ball) => {
@@ -265,10 +290,43 @@ export default function MatchDetailPage() {
     [applyBallToUi, flushReplayQueue]
   )
 
+  const handleIncomingChat = useCallback((chatMsg) => {
+    setChatMessages((prev) => {
+      if (chatMsg._id && prev.some((m) => m._id === chatMsg._id)) return prev
+      return [...prev, chatMsg].slice(-100)
+    })
+  }, [])
+
+  const handleIncomingCommentary = useCallback((event) => {
+    if (!event || typeof event.seq !== 'number' || !event.commentary) return
+
+    // Update any queued replay ball not yet shown
+    const queued = replayQueueRef.current.find((b) => b.seq === event.seq)
+    if (queued) {
+      queued.commentary = event.commentary
+    }
+
+    // Update already-rendered ball list & cache
+    setBalls((prev) => {
+      let changed = false
+      const next = prev.map((b) => {
+        if (b.seq !== event.seq) return b
+        changed = true
+        return { ...b, commentary: event.commentary }
+      })
+      if (changed) {
+        writeCachedBalls(event.matchId, next)
+      }
+      return changed ? next : prev
+    })
+  }, [])
+
   const { status: wsStatus } = useMatchSocket(
     matchId || null,
     handleIncomingBall,
-    Boolean(token && matchId)
+    Boolean(token && matchId),
+    handleIncomingChat,
+    handleIncomingCommentary
   )
 
   useEffect(() => {
@@ -344,6 +402,42 @@ export default function MatchDetailPage() {
       setPredError(err.message || 'Could not lock prediction right now.')
     } finally {
       setPredSubmitting(false)
+    }
+  }
+
+  const handleSendChat = async (text) => {
+    if (!match || chatSending) return false
+    setChatSending(true)
+    setChatSendError('')
+
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const optimisticMsg = {
+      _id: tempId,
+      matchId: match.matchId,
+      userId: user?.id || user?._id,
+      userName: user?.name || 'You',
+      text,
+      createdAt: new Date().toISOString(),
+    }
+
+    setChatMessages((prev) => [...prev, optimisticMsg].slice(-100))
+
+    try {
+      const data = await sendChatMessage(match.matchId, text)
+      if (data?.message) {
+        setChatMessages((prev) => {
+          const withoutTemp = prev.filter((m) => m._id !== tempId)
+          if (withoutTemp.some((m) => m._id === data.message._id)) return withoutTemp
+          return [...withoutTemp, data.message].slice(-100)
+        })
+      }
+      return true
+    } catch (err) {
+      setChatMessages((prev) => prev.filter((m) => m._id !== tempId))
+      setChatSendError(err.message || 'Could not send message.')
+      return false
+    } finally {
+      setChatSending(false)
     }
   }
 
@@ -436,23 +530,24 @@ export default function MatchDetailPage() {
               onSimulate={handleSimulate}
             />
 
-            {showQuickPredict && (
-              <QuickPredictStrip
-                innings={currentInnings}
-                targetOver={targetOver}
-                ballsLeftInOver={ballsLeftInOver}
-                lockedBucket={lockedBucket}
-                submitting={predSubmitting}
-                error={predError}
-                onSelectBucket={handlePredict}
-                onDismiss={() => setDismissedOverKey(predKey)}
-                onViewResults={() => setLeftTab('predict')}
-              />
-            )}
-
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Left Column */}
-              <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="lg:col-span-7 space-y-4">
+                {showQuickPredict && (
+                  <QuickPredictStrip
+                    innings={currentInnings}
+                    targetOver={targetOver}
+                    ballsLeftInOver={ballsLeftInOver}
+                    lockedBucket={lockedBucket}
+                    submitting={predSubmitting}
+                    error={predError}
+                    onSelectBucket={handlePredict}
+                    onDismiss={() => setDismissedOverKey(predKey)}
+                    onViewResults={() => setLeftTab('predict')}
+                  />
+                )}
+
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                 <div
                   role="tablist"
                   aria-label="Match feed sections"
@@ -505,16 +600,9 @@ export default function MatchDetailPage() {
                 )}
 
                 {leftTab === 'ask' && (
-                  <div role="tabpanel" aria-label="Ask Match" className="p-6 sm:p-8 text-center space-y-2">
-                    <div className="mx-auto w-10 h-10 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] flex items-center justify-center">
-                      <Sparkles className="w-5 h-5" aria-hidden="true" />
-                    </div>
-                    <h2 className="text-sm font-bold text-slate-900">Ask the Match</h2>
-                    <p className="text-xs text-slate-500 max-w-xs mx-auto">
-                      Questions answered directly from stored match data. Coming right after we wire the <code className="text-[#B91C1C]">/ask</code> endpoint!
-                    </p>
-                  </div>
+                  <AskMatchPanel matchId={match.matchId} />
                 )}
+                </div>
               </div>
 
               {/* Right Column */}
@@ -549,15 +637,15 @@ export default function MatchDetailPage() {
                 </div>
 
                 {rightTab === 'chat' && (
-                  <div role="tabpanel" aria-label="Live Chat" className="p-6 sm:p-8 text-center space-y-2 min-h-[240px] flex flex-col items-center justify-center">
-                    <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center">
-                      <MessageSquare className="w-5 h-5" aria-hidden="true" />
-                    </div>
-                    <h2 className="text-sm font-bold text-slate-900">Fan Chat</h2>
-                    <p className="text-xs text-slate-500 max-w-xs">
-                      Real-time moderated chat will connect here once the backend <code className="text-[#B91C1C]">/chat</code> route is built.
-                    </p>
-                  </div>
+                  <ChatPanel
+                    messages={chatMessages}
+                    loading={loadingChat}
+                    error={chatError}
+                    sendError={chatSendError}
+                    sending={chatSending}
+                    currentUserId={user?.id || user?._id}
+                    onSend={handleSendChat}
+                  />
                 )}
 
                 {rightTab === 'leaderboard' && (

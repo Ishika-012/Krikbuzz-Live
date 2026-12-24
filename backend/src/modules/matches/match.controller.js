@@ -3,6 +3,7 @@ const ballService = require("../balls/ball.service");
 const { simulateNextBall } = require("../../simulator/simulator.service");
 const { broadcastBall } = require("../../websocket/websocket.server");
 const { scoreCompletedOver } = require("../predictions/prediction.service");
+const { attachCommentaryInBackground } = require("../commentary/commentary.service");
 
 const listMatches = async (req, res, next) => {
   try {
@@ -39,6 +40,7 @@ const simulateBall = async (req, res, next) => {
     }
 
     broadcastBall(result.ball, result.match);
+    attachCommentaryInBackground(result.ball);
 
     if (result.overCompleted) {
       await scoreCompletedOver({
