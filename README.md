@@ -130,11 +130,3 @@ Runs at `http://localhost:5173` (Vite proxies `/api` and `/ws` to `http://localh
 | `POST` | `/api/matches/:id/simulator/resume` | Admin | Resumes the auto-simulator |
 | `GET` | `/api/matches/:id/simulator/status` | Admin | Returns `{ running }` |
 | `WS` | `/ws?matchId=<id>&since=<seq>` | Public | Replays missed balls in order, then streams `ball`, `chat`, `commentary`, `simulator_status` |
-
----
-
-## Architecture Notes
-
-- **How a reconnecting fan gets missed balls:** Every ball is persisted with a strictly increasing `seq`. On reconnect to `/ws?matchId=<id>&since=<lastSeq>`, the server sets `isReplaying = true` and buffers any live balls arriving during the MongoDB query. It replays missed balls (`seq > since`) in ascending order, flushes buffered live balls while skipping duplicates (`seq <= lastSentSeq`), and then resumes normal live streaming.
-- **How AI hallucinations are prevented:** Both **Commentary** and **Ask the Match** compute all stats in JavaScript from MongoDB first and pass *only* those exact facts as JSON context with strict system instructions prohibiting invented numbers or outside facts. Unanswerable questions are politely refused.
-- **What breaks first at 100,000 fans:** A single Node.js WebSocket process (memory, event-loop fan-out, and OS file descriptors) and MongoDB read load on reconnect spikes. To scale horizontally: run multiple WebSocket instances coordinated via **Redis pub/sub**, cache recent balls/scoreboard snapshots in **Redis**, move the chat rate limiter from in-memory `Map` to **Redis**, and put a load balancer with sticky/WS-aware routing in front.
