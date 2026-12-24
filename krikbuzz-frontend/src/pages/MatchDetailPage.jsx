@@ -13,6 +13,9 @@ import {
   fetchLeaderboard,
   fetchMatches,
   fetchMyPredictions,
+  fetchSimulatorStatus,
+  pauseMatchSimulator,
+  resumeMatchSimulator,
   sendChatMessage,
   simulateNextBall,
   submitPrediction,
@@ -72,6 +75,8 @@ export default function MatchDetailPage() {
   const [balls, setBalls] = useState(() => readCachedBalls(matchId))
   const [loadingBalls, setLoadingBalls] = useState(() => readCachedBalls(matchId).length === 0)
   const [simulating, setSimulating] = useState(false)
+  const [simulatorRunning, setSimulatorRunning] = useState(true)
+  const [togglingSimulator, setTogglingSimulator] = useState(false)
   const [actionError, setActionError] = useState('')
 
   // Tabs
@@ -183,7 +188,16 @@ export default function MatchDetailPage() {
     loadMyPredictions(matchId)
     loadLeaderboard(matchId)
     loadChatMessages(matchId)
-  }, [token, matchId, loadMatch, loadMyPredictions, loadLeaderboard, loadChatMessages])
+    if (user?.role === 'admin') {
+      fetchSimulatorStatus(matchId)
+        .then((data) => {
+          if (typeof data?.running === 'boolean') {
+            setSimulatorRunning(data.running)
+          }
+        })
+        .catch(() => {})
+    }
+  }, [token, matchId, user?.role, loadMatch, loadMyPredictions, loadLeaderboard, loadChatMessages])
 
   const applyBallToUi = useCallback(
     (ball) => {
@@ -321,12 +335,19 @@ export default function MatchDetailPage() {
     })
   }, [])
 
+  const handleSimulatorStatus = useCallback((event) => {
+    if (typeof event?.running === 'boolean') {
+      setSimulatorRunning(event.running)
+    }
+  }, [])
+
   const { status: wsStatus } = useMatchSocket(
     matchId || null,
     handleIncomingBall,
     Boolean(token && matchId),
     handleIncomingChat,
-    handleIncomingCommentary
+    handleIncomingCommentary,
+    handleSimulatorStatus
   )
 
   useEffect(() => {
@@ -454,6 +475,24 @@ export default function MatchDetailPage() {
     }
   }
 
+  const handleToggleSimulator = async () => {
+    if (!match || togglingSimulator) return
+    setTogglingSimulator(true)
+    setActionError('')
+    try {
+      const data = simulatorRunning
+        ? await pauseMatchSimulator(match.matchId)
+        : await resumeMatchSimulator(match.matchId)
+      if (typeof data?.running === 'boolean') {
+        setSimulatorRunning(data.running)
+      }
+    } catch (err) {
+      setActionError(err.message || 'Failed to update simulator state.')
+    } finally {
+      setTogglingSimulator(false)
+    }
+  }
+
   if (!token || !user) return null
 
   return (
@@ -528,6 +567,9 @@ export default function MatchDetailPage() {
               isAdmin={user.role === 'admin'}
               simulating={simulating}
               onSimulate={handleSimulate}
+              simulatorRunning={simulatorRunning}
+              togglingSimulator={togglingSimulator}
+              onToggleSimulator={handleToggleSimulator}
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">

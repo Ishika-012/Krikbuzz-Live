@@ -45,10 +45,16 @@ export default function SignupPage() {
 
     if (!form.password) {
       errors.password = 'Password is required'
-    } else if (form.password.length < 6) {
-      errors.password = 'Password must be at least 6 characters'
+    } else if (form.password.length < 8) {
+      errors.password = 'Password must be at least 8 characters'
     } else if (form.password.length > 128) {
       errors.password = 'Password is too long'
+    } else if (!/[A-Z]/.test(form.password)) {
+      errors.password = 'Password must contain at least 1 uppercase letter'
+    } else if (!/[0-9]/.test(form.password)) {
+      errors.password = 'Password must contain at least 1 digit'
+    } else if (!/[^A-Za-z0-9]/.test(form.password)) {
+      errors.password = 'Password must contain at least 1 special character'
     }
 
     return errors
@@ -175,7 +181,7 @@ export default function SignupPage() {
           onChange={handleChange('password')}
           placeholder="Create a password"
           autoComplete="new-password"
-          hint="At least 6 characters"
+          hint="8+ chars with 1 uppercase, 1 digit, and 1 special character"
           error={fieldErrors.password}
         />
 

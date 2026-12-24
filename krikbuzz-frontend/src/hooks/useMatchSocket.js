@@ -40,16 +40,19 @@ export function useMatchSocket(
   onBall,
   enabled = true,
   onChat = null,
-  onCommentary = null
+  onCommentary = null,
+  onSimulatorStatus = null
 ) {
   const [status, setStatus] = useState('disconnected') // 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
   const lastSeqRef = useRef(readLastSeq(matchId))
   const onBallRef = useRef(onBall)
   const onChatRef = useRef(onChat)
   const onCommentaryRef = useRef(onCommentary)
+  const onSimulatorStatusRef = useRef(onSimulatorStatus)
   onBallRef.current = onBall
   onChatRef.current = onChat
   onCommentaryRef.current = onCommentary
+  onSimulatorStatusRef.current = onSimulatorStatus
 
   // Load saved seq when switching matches so returning users only catch up missed balls
   useEffect(() => {
@@ -95,6 +98,8 @@ export function useMatchSocket(
             onChatRef.current?.(payload)
           } else if (payload.type === 'commentary') {
             onCommentaryRef.current?.(payload)
+          } else if (payload.type === 'simulator_status') {
+            onSimulatorStatusRef.current?.(payload)
           }
         } catch {
           // Ignore malformed payloads

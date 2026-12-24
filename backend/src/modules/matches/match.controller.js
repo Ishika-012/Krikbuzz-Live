@@ -1,7 +1,12 @@
 const matchService = require("./match.service");
 const ballService = require("../balls/ball.service");
 const { simulateNextBall } = require("../../simulator/simulator.service");
-const { broadcastBall } = require("../../websocket/websocket.server");
+const {
+  pauseSimulator,
+  resumeSimulator,
+  getSimulatorStatus,
+} = require("../../simulator/simulator.scheduler");
+const { broadcastBall, broadcastToMatch } = require("../../websocket/websocket.server");
 const { scoreCompletedOver } = require("../predictions/prediction.service");
 const { attachCommentaryInBackground } = require("../commentary/commentary.service");
 
@@ -60,8 +65,41 @@ const simulateBall = async (req, res, next) => {
   }
 }
 
+const pauseMatchSimulator = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    pauseSimulator();
+    broadcastToMatch(id, { type: "simulator_status", matchId: id, running: false });
+    return res.status(200).json({ running: false, message: "Simulator paused" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const resumeMatchSimulator = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    await resumeSimulator();
+    broadcastToMatch(id, { type: "simulator_status", matchId: id, running: true });
+    return res.status(200).json({ running: true, message: "Simulator resumed" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+const getMatchSimulatorStatus = async (req, res, next) => {
+  try {
+    return res.status(200).json(getSimulatorStatus());
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   listMatches,
   getBalls,
   simulateBall,
+  pauseMatchSimulator,
+  resumeMatchSimulator,
+  getMatchSimulatorStatus,
 };

@@ -1,4 +1,4 @@
-import { Play, Loader2 } from 'lucide-react'
+import { Play, Pause, Loader2 } from 'lucide-react'
 import BallBadge from './BallBadge'
 
 function RatingDots({ value = 0, activeClass = 'bg-[#DC2626]' }) {
@@ -21,6 +21,9 @@ export default function ScoreboardCard({
   isAdmin,
   simulating,
   onSimulate,
+  simulatorRunning = true,
+  togglingSimulator = false,
+  onToggleSimulator,
 }) {
   const scoreboard = latestBall?.scoreboard || match.score || {
     runs: 0,
@@ -57,26 +60,54 @@ export default function ScoreboardCard({
 
         <div className="flex items-center gap-2">
           {isAdmin && (
-            <button
-              type="button"
-              onClick={onSimulate}
-              disabled={simulating}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-60 text-white text-xs font-semibold transition cursor-pointer"
-            >
-              {simulating ? (
-                <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
-              ) : (
-                <Play className="w-3 h-3 fill-current" aria-hidden="true" />
-              )}
-              Simulate
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onToggleSimulator}
+                disabled={togglingSimulator}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#D6C6AE] bg-[#FBF7F0] hover:bg-white disabled:opacity-60 text-slate-800 text-xs font-semibold transition cursor-pointer"
+              >
+                {togglingSimulator ? (
+                  <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                ) : simulatorRunning ? (
+                  <Pause className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Play className="w-3 h-3" aria-hidden="true" />
+                )}
+                {simulatorRunning ? 'Pause' : 'Resume'}
+              </button>
+
+              <button
+                type="button"
+                onClick={onSimulate}
+                disabled={simulating}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-60 text-white text-xs font-semibold transition cursor-pointer"
+              >
+                {simulating ? (
+                  <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                )}
+                Simulate
+              </button>
+            </>
           )}
         </div>
       </div>
 
+      {/* AI LIVE Commentary Ticker */}
+      <div className="px-4 sm:px-5 py-2.5 bg-[#FEF2F2] border-b border-[#FECACA] flex items-center gap-2.5 text-xs">
+        <span className="px-1.5 py-0.5 rounded bg-[#DC2626] text-white font-bold shrink-0">
+          AI LIVE
+        </span>
+        <p className="text-slate-800 font-medium truncate" aria-live="polite">
+          {latestCommentary}
+        </p>
+      </div>
+
       {/* Main Score Row */}
       <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div className="space-y-1 min-w-0">
+        <div className="space-y-2.5 min-w-0">
           <div className="flex items-baseline gap-2.5 flex-wrap">
             <span className="text-xs font-bold uppercase tracking-wider text-[#DC2626]">
               {match.battingTeam} · Inn {match.innings}
@@ -90,6 +121,12 @@ export default function ScoreboardCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-slate-600 tabular-nums">
+            <span>
+              Run Rate:{' '}
+              <strong className="text-slate-900">
+                {Number(scoreboard.runRate || 0).toFixed(2)}
+              </strong>
+            </span>
             {isSecondInnings && match.innings1Score && (
               <span>
                 1st Inn:{' '}
@@ -182,16 +219,6 @@ export default function ScoreboardCard({
             <RatingDots value={match.bowler?.bowlingRating} activeClass="bg-amber-500" />
           </div>
         </div>
-      </div>
-
-      {/* AI LIVE Commentary Ticker */}
-      <div className="px-4 sm:px-5 py-2.5 bg-[#FEF2F2] border-t border-[#FECACA] flex items-center gap-2.5 text-xs">
-        <span className="px-1.5 py-0.5 rounded bg-[#DC2626] text-white font-bold shrink-0">
-          AI LIVE
-        </span>
-        <p className="text-slate-800 font-medium truncate" aria-live="polite">
-          {latestCommentary}
-        </p>
       </div>
     </section>
   )

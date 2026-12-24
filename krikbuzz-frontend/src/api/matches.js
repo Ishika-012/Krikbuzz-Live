@@ -14,6 +14,22 @@ export function simulateNextBall(matchId) {
   })
 }
 
+export function fetchSimulatorStatus(matchId) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/simulator/status`)
+}
+
+export function pauseMatchSimulator(matchId) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/simulator/pause`, {
+    method: 'POST',
+  })
+}
+
+export function resumeMatchSimulator(matchId) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/simulator/resume`, {
+    method: 'POST',
+  })
+}
+
 export function submitPrediction(matchId, { innings, over, bucket }) {
   return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/predictions`, {
     method: 'POST',
