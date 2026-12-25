@@ -77,6 +77,8 @@ export default function MatchDetailPage() {
   const navigate = useNavigate()
 
   const [match, setMatch] = useState(initialMatch)
+  const matchRef = useRef(initialMatch)
+  matchRef.current = match
   const [loadingMatch, setLoadingMatch] = useState(!initialMatch)
   const [loadError, setLoadError] = useState('')
 
@@ -236,9 +238,36 @@ export default function MatchDetailPage() {
         return next
       })
 
+      const ms = ball.matchState
+      const prevMatch = matchRef.current
+
+      // Bulletproof winner detection when Innings 2 ends (outside setMatch updater)
+      if (ms?.lastResult || (ball.innings === 2 && ms?.innings === 1)) {
+        let resultText = ms?.lastResult || null
+        if (!resultText && prevMatch && prevMatch.target !== null && ball.scoreboard) {
+          const finalRuns = ball.scoreboard.runs || 0
+          const finalWickets = ball.scoreboard.wickets || 0
+          if (finalRuns >= prevMatch.target) {
+            const wicketsLeft = Math.max(0, 10 - finalWickets)
+            resultText = `${prevMatch.battingTeam} won by ${wicketsLeft} wicket${wicketsLeft === 1 ? '' : 's'}!`
+          } else if (finalRuns === prevMatch.target - 1) {
+            resultText = 'Match Tied!'
+          } else {
+            const runsShort = prevMatch.target - 1 - finalRuns
+            resultText = `${prevMatch.bowlingTeam} won by ${runsShort} run${runsShort === 1 ? '' : 's'}!`
+          }
+        }
+        if (resultText) {
+          setLastResult(resultText)
+          if (lastResultTimerRef.current) clearTimeout(lastResultTimerRef.current)
+          lastResultTimerRef.current = setTimeout(() => {
+            setLastResult(null)
+          }, 3500)
+        }
+      }
+
       setMatch((prev) => {
         if (!prev || prev.matchId !== ball.matchId) return prev
-        const ms = ball.matchState
         const overJustEnded =
           ms && ms.innings === ball.innings && ms.currentOver > ball.over
 
@@ -260,15 +289,6 @@ export default function MatchDetailPage() {
           score: ball.scoreboard || prev.score,
         }
       })
-
-      const ms = ball.matchState
-      if (ms?.lastResult) {
-        setLastResult(ms.lastResult)
-        if (lastResultTimerRef.current) clearTimeout(lastResultTimerRef.current)
-        lastResultTimerRef.current = setTimeout(() => {
-          setLastResult(null)
-        }, 6000)
-      }
 
       const overJustEnded =
         ms &&

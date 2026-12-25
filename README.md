@@ -2,6 +2,15 @@
 
 A real-time, mobile-first cricket match centre built for live ball-by-ball updates, reconnect-safe WebSocket catch-up, over-by-over predictions, live leaderboard, moderated fan chat, and grounded AI commentary & Q&A.
 
+## Live Demo
+
+- **Web App (Frontend):** https://krikbuzz-live-five-ebon.vercel.app
+- **Backend API:** https://krikbuzz-backend-ps01.onrender.com
+- **Health Check:** https://krikbuzz-backend-ps01.onrender.com/api/health
+- **WebSocket Hub:** `wss://krikbuzz-backend-ps01.onrender.com/ws`
+
+> *Note: On Render's free tier, the first request after inactivity may take ~30–50 seconds to wake up.*
+
 ## Features
 
 - **Auth & Roles (M1):** Signup and login with `bcryptjs` password hashing, JWT Bearer auth (plus HTTP-only cookie), strong signup password validation (8+ chars, 1 uppercase, 1 digit, 1 special char), and server-enforced `fan` / `admin` roles.

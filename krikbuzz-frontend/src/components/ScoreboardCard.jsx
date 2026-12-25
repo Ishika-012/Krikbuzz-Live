@@ -63,8 +63,23 @@ export default function ScoreboardCard({
   return (
     <section
       aria-label="Live scoreboard"
-      className="bg-[#EBE1D1] rounded-3xl border border-[#D6C6AE] shadow-md overflow-hidden"
+      className="relative bg-[#EBE1D1] rounded-3xl border border-[#D6C6AE] shadow-md overflow-hidden"
     >
+      {/* Centered Match Winner Overlay (vertical + horizontal center for 2s) */}
+      {lastResult && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="predict-slide-in absolute inset-0 z-20 bg-[#EBE1D1]/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div className="bg-amber-50 border-2 border-amber-300 shadow-lg rounded-2xl px-6 py-4 flex items-center gap-3 text-amber-900">
+            <Trophy className="w-6 h-6 text-amber-500 shrink-0" aria-hidden="true" />
+            <span className="text-base sm:text-xl font-extrabold tracking-tight">
+              {lastResult}
+            </span>
+          </div>
+        </div>
+      )}
       {/* Top Meta Strip */}
       <div className="px-4 sm:px-5 py-2.5 bg-[#E2D4BF] border-b border-[#D6C6AE] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 flex-wrap font-bold text-slate-800">
@@ -125,18 +140,6 @@ export default function ScoreboardCard({
           {latestCommentary}
         </p>
       </div>
-
-      {/* Match Winner Banner (shown briefly when Innings 2 completes before looping) */}
-      {lastResult && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="predict-slide-in mx-4 sm:mx-5 mt-2.5 px-4 py-2 rounded-xl bg-amber-100/95 border border-amber-300/80 flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold text-amber-900 shadow-xs"
-        >
-          <Trophy className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
-          <span>{lastResult}</span>
-        </div>
-      )}
 
       {/* Main Score Row (centered stacked on mobile, score left + This Over right on md+) */}
       <div className="px-4 sm:px-5 py-4 flex flex-col items-center text-center md:flex-row md:items-center md:justify-between md:text-left gap-4">
