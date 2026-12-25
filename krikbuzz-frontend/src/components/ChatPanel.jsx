@@ -19,6 +19,7 @@ export default function ChatPanel({
   error,
   sendError,
   sending,
+  disabled = false,
   currentUserId,
   onSend,
 }) {
@@ -34,7 +35,7 @@ export default function ChatPanel({
   const handleSubmit = async (e) => {
     e.preventDefault()
     const trimmed = text.trim()
-    if (!trimmed || sending) return
+    if (!trimmed || sending || disabled) return
     setText('')
     const ok = await onSend(trimmed)
     if (!ok) {
@@ -134,13 +135,14 @@ export default function ChatPanel({
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={300}
-            placeholder="Write a message..."
+            disabled={disabled}
+            placeholder={disabled ? 'Catching up live balls...' : 'Write a message...'}
             aria-label="Chat message"
-            className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#DC2626]/20 focus:border-[#DC2626]"
+            className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#DC2626]/20 focus:border-[#DC2626]"
           />
           <button
             type="submit"
-            disabled={sending || !text.trim()}
+            disabled={sending || disabled || !text.trim()}
             aria-label="Send message"
             className="inline-flex items-center justify-center rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-50 disabled:cursor-not-allowed p-2.5 text-white transition cursor-pointer shrink-0"
           >

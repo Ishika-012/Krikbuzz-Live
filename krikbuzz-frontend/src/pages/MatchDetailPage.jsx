@@ -9,6 +9,7 @@ import {
 
 import { useAuth } from '../context/AuthContext'
 import {
+  fetchBallsSince,
   fetchChatMessages,
   fetchLeaderboard,
   fetchMatches,
@@ -20,7 +21,7 @@ import {
   simulateNextBall,
   submitPrediction,
 } from '../api/matches'
-import { useMatchSocket, readLastSeq } from '../hooks/useMatchSocket'
+import { useMatchSocket } from '../hooks/useMatchSocket'
 import Navbar from '../components/Navbar'
 import ScoreboardCard from '../components/ScoreboardCard'
 import QuickPredictStrip from '../components/QuickPredictStrip'
@@ -59,6 +60,8 @@ function writeCachedBalls(matchId, balls) {
   }
 }
 
+const RECENT_BALLS_WINDOW = 20
+
 export default function MatchDetailPage() {
   const { id: matchId } = useParams()
   const location = useLocation()
@@ -71,9 +74,10 @@ export default function MatchDetailPage() {
   const [loadingMatch, setLoadingMatch] = useState(!initialMatch)
   const [loadError, setLoadError] = useState('')
 
-  // Live balls for this match (hydrated from sessionStorage when returning)
-  const [balls, setBalls] = useState(() => readCachedBalls(matchId))
-  const [loadingBalls, setLoadingBalls] = useState(() => readCachedBalls(matchId).length === 0)
+  // Live balls for this match (always boots directly at LIVE with the last ~20 balls)
+  const [balls, setBalls] = useState([])
+  const [loadingBalls, setLoadingBalls] = useState(true)
+  const [wsReadySeq, setWsReadySeq] = useState(null)
   const [simulating, setSimulating] = useState(false)
   const [simulatorRunning, setSimulatorRunning] = useState(true)
   const [togglingSimulator, setTogglingSimulator] = useState(false)
@@ -102,9 +106,10 @@ export default function MatchDetailPage() {
   const [chatSendError, setChatSendError] = useState('')
   const [chatSending, setChatSending] = useState(false)
 
-  // Playback queue so multiple missed balls step through visibly (~1s each)
+  // Playback queue so multiple missed balls step through visibly (~500ms each)
   const replayQueueRef = useRef([])
   const replayTimerRef = useRef(null)
+  const [isCatchingUp, setIsCatchingUp] = useState(false)
 
   useEffect(() => {
     if (!token) {
@@ -125,9 +130,26 @@ export default function MatchDetailPage() {
         setLoadError(`Match '${matchId}' was not found.`)
       } else {
         setMatch(found)
+        // Boot straight to LIVE with only the recent ~20 balls (never replay 9,000+ historical balls)
+        const latestSeq = Number(found.lastSeq || 0)
+        const since = Math.max(0, latestSeq - RECENT_BALLS_WINDOW)
+        try {
+          const ballsData = await fetchBallsSince(matchId, since)
+          const recent = Array.isArray(ballsData?.balls) ? ballsData.balls : []
+          const newestFirst = [...recent].reverse()
+          setBalls(newestFirst)
+          const highestSeq =
+            recent.length > 0 ? recent[recent.length - 1].seq : latestSeq
+          setWsReadySeq(highestSeq)
+        } catch {
+          setWsReadySeq(latestSeq)
+        } finally {
+          setLoadingBalls(false)
+        }
       }
     } catch (err) {
       setLoadError(err.message || 'Failed to load match.')
+      setLoadingBalls(false)
     } finally {
       setLoadingMatch(false)
     }
@@ -176,11 +198,9 @@ export default function MatchDetailPage() {
 
   useEffect(() => {
     if (!token || !matchId) return
-    const cached = readCachedBalls(matchId)
-    // If cached balls exist but saved seq somehow got ahead or cleared, stay consistent
-    const savedSeq = readLastSeq(matchId)
-    setBalls(savedSeq > 0 ? cached : [])
-    setLoadingBalls(savedSeq === 0 || cached.length === 0)
+    setBalls([])
+    setLoadingBalls(true)
+    setWsReadySeq(null)
     setActionError('')
     setPredError('')
     setChatSendError('')
@@ -258,6 +278,7 @@ export default function MatchDetailPage() {
       if (!nextBall) {
         clearInterval(replayTimerRef.current)
         replayTimerRef.current = null
+        setIsCatchingUp(false)
         return
       }
       applyBallToUi(nextBall)
@@ -267,6 +288,7 @@ export default function MatchDetailPage() {
   // Clear replay timer on unmount or match change
   useEffect(() => {
     replayQueueRef.current = []
+    setIsCatchingUp(false)
     if (replayTimerRef.current) {
       clearInterval(replayTimerRef.current)
       replayTimerRef.current = null
@@ -284,18 +306,20 @@ export default function MatchDetailPage() {
       // If a catch-up replay is already stepping through, keep strict order in queue
       if (replayTimerRef.current || replayQueueRef.current.length > 0) {
         replayQueueRef.current.push(ball)
+        setIsCatchingUp(true)
         flushReplayQueue()
         return
       }
 
       // First ball arrives immediately (0ms delay for normal live play).
-      // If another ball arrives before the next second, queue it for visible 1s steps.
+      // If another ball arrives before the next half-second, queue it for visible steps.
       applyBallToUi(ball)
       replayTimerRef.current = setInterval(() => {
         const nextBall = replayQueueRef.current.shift()
         if (!nextBall) {
           clearInterval(replayTimerRef.current)
           replayTimerRef.current = null
+          setIsCatchingUp(false)
           return
         }
         applyBallToUi(nextBall)
@@ -344,10 +368,11 @@ export default function MatchDetailPage() {
   const { status: wsStatus } = useMatchSocket(
     matchId || null,
     handleIncomingBall,
-    Boolean(token && matchId),
+    Boolean(token && matchId && wsReadySeq !== null),
     handleIncomingChat,
     handleIncomingCommentary,
-    handleSimulatorStatus
+    handleSimulatorStatus,
+    wsReadySeq ?? 0
   )
 
   useEffect(() => {
@@ -581,7 +606,7 @@ export default function MatchDetailPage() {
                     targetOver={targetOver}
                     ballsLeftInOver={ballsLeftInOver}
                     lockedBucket={lockedBucket}
-                    submitting={predSubmitting}
+                    submitting={predSubmitting || isCatchingUp}
                     error={predError}
                     onSelectBucket={handlePredict}
                     onDismiss={() => setDismissedOverKey(predKey)}
@@ -632,7 +657,7 @@ export default function MatchDetailPage() {
                     targetOver={targetOver}
                     canPredictNextOver={canPredictNextOver}
                     lockedBucket={lockedBucket}
-                    submitting={predSubmitting}
+                    submitting={predSubmitting || isCatchingUp}
                     error={predError}
                     predictions={myPredictions}
                     loadingPredictions={loadingPredictions}
@@ -685,6 +710,7 @@ export default function MatchDetailPage() {
                     error={chatError}
                     sendError={chatSendError}
                     sending={chatSending}
+                    disabled={isCatchingUp}
                     currentUserId={user?.id || user?._id}
                     onSend={handleSendChat}
                   />
