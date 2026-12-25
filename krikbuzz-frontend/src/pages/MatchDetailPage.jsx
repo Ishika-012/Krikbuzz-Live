@@ -3,8 +3,13 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
+  CircleHelp,
   Loader2,
+  MessageSquare,
+  Radio,
   RefreshCw,
+  Target,
+  Trophy,
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
@@ -30,6 +35,7 @@ import PredictPanel from '../components/PredictPanel'
 import LeaderboardPanel from '../components/LeaderboardPanel'
 import ChatPanel from '../components/ChatPanel'
 import AskMatchPanel from '../components/AskMatchPanel'
+import Footer from '../components/Footer'
 
 const BALLS_CACHE_LIMIT = 120
 
@@ -81,11 +87,12 @@ export default function MatchDetailPage() {
   const [simulating, setSimulating] = useState(false)
   const [simulatorRunning, setSimulatorRunning] = useState(true)
   const [togglingSimulator, setTogglingSimulator] = useState(false)
+  const [lastResult, setLastResult] = useState(null)
+  const lastResultTimerRef = useRef(null)
   const [actionError, setActionError] = useState('')
 
   // Tabs
-  const [leftTab, setLeftTab] = useState('commentary') // 'commentary' | 'predict' | 'ask'
-  const [rightTab, setRightTab] = useState('chat') // 'chat' | 'leaderboard'
+  const [leftTab, setLeftTab] = useState('commentary') // 'commentary' | 'predict' | 'leaderboard' | 'ask'
 
   // Predictions
   const [myPredictions, setMyPredictions] = useState([])
@@ -255,6 +262,14 @@ export default function MatchDetailPage() {
       })
 
       const ms = ball.matchState
+      if (ms?.lastResult) {
+        setLastResult(ms.lastResult)
+        if (lastResultTimerRef.current) clearTimeout(lastResultTimerRef.current)
+        lastResultTimerRef.current = setTimeout(() => {
+          setLastResult(null)
+        }, 6000)
+      }
+
       const overJustEnded =
         ms &&
         (ms.innings !== ball.innings ||
@@ -297,6 +312,10 @@ export default function MatchDetailPage() {
       if (replayTimerRef.current) {
         clearInterval(replayTimerRef.current)
         replayTimerRef.current = null
+      }
+      if (lastResultTimerRef.current) {
+        clearTimeout(lastResultTimerRef.current)
+        lastResultTimerRef.current = null
       }
     }
   }, [matchId])
@@ -595,6 +614,7 @@ export default function MatchDetailPage() {
               simulatorRunning={simulatorRunning}
               togglingSimulator={togglingSimulator}
               onToggleSimulator={handleToggleSimulator}
+              lastResult={lastResult}
             />
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -618,28 +638,37 @@ export default function MatchDetailPage() {
                 <div
                   role="tablist"
                   aria-label="Match feed sections"
-                  className="px-3 sm:px-4 border-b border-slate-200 flex items-center gap-1 overflow-x-auto"
+                  className="border-b border-slate-200 grid grid-cols-5 lg:grid-cols-4"
                 >
                   {[
-                    { id: 'commentary', label: 'Commentary' },
-                    { id: 'predict', label: 'Predict' },
-                    { id: 'ask', label: 'Ask Match' },
-                  ].map((tab) => {
-                    const active = leftTab === tab.id
+                    { id: 'commentary', label: 'Commentary', shortLabel: 'Live', Icon: Radio, iconColor: 'text-[#DC2626]' },
+                    { id: 'predict', label: 'Predict', shortLabel: 'Predict', Icon: Target, iconColor: 'text-emerald-600' },
+                    { id: 'leaderboard', label: 'Leaderboard', shortLabel: 'Ranks', Icon: Trophy, iconColor: 'text-amber-500' },
+                    { id: 'ask', label: 'Ask Match', shortLabel: 'Ask', Icon: CircleHelp, iconColor: 'text-blue-600' },
+                    { id: 'chat', label: 'Live Chat', shortLabel: 'Chat', Icon: MessageSquare, iconColor: 'text-[#1B5E3C]', mobileOnly: true },
+                  ].map(({ id, label, shortLabel, Icon, iconColor, mobileOnly }) => {
+                    const active = leftTab === id
                     return (
                       <button
-                        key={tab.id}
+                        key={id}
                         role="tab"
                         type="button"
                         aria-selected={active}
-                        onClick={() => setLeftTab(tab.id)}
-                        className={`px-3.5 py-3 text-sm font-semibold border-b-2 whitespace-nowrap transition cursor-pointer ${
+                        onClick={() => setLeftTab(id)}
+                        className={`${
+                          mobileOnly ? 'lg:hidden' : ''
+                        } flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2.5 py-2 sm:py-3 border-b-2 text-[10px] sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer ${
                           active
                             ? 'border-[#DC2626] text-[#B91C1C]'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
                         }`}
                       >
-                        {tab.label}
+                        <Icon
+                          className={`w-4 h-4 shrink-0 ${active ? iconColor : `${iconColor} opacity-80`}`}
+                          aria-hidden="true"
+                        />
+                        <span className="sm:hidden leading-tight">{shortLabel}</span>
+                        <span className="hidden sm:inline">{label}</span>
                       </button>
                     )
                   })}
@@ -666,57 +695,7 @@ export default function MatchDetailPage() {
                   />
                 )}
 
-                {leftTab === 'ask' && (
-                  <AskMatchPanel matchId={match.matchId} />
-                )}
-                </div>
-              </div>
-
-              {/* Right Column */}
-              <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div
-                  role="tablist"
-                  aria-label="Community sections"
-                  className="px-3 sm:px-4 border-b border-slate-200 flex items-center gap-1"
-                >
-                  {[
-                    { id: 'chat', label: 'Live Chat' },
-                    { id: 'leaderboard', label: 'Leaderboard' },
-                  ].map((tab) => {
-                    const active = rightTab === tab.id
-                    return (
-                      <button
-                        key={tab.id}
-                        role="tab"
-                        type="button"
-                        aria-selected={active}
-                        onClick={() => setRightTab(tab.id)}
-                        className={`px-3.5 py-3 text-sm font-semibold border-b-2 whitespace-nowrap transition cursor-pointer ${
-                          active
-                            ? 'border-[#DC2626] text-[#B91C1C]'
-                            : 'border-transparent text-slate-500 hover:text-slate-800'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                {rightTab === 'chat' && (
-                  <ChatPanel
-                    messages={chatMessages}
-                    loading={loadingChat}
-                    error={chatError}
-                    sendError={chatSendError}
-                    sending={chatSending}
-                    disabled={isCatchingUp}
-                    currentUserId={user?.id || user?._id}
-                    onSend={handleSendChat}
-                  />
-                )}
-
-                {rightTab === 'leaderboard' && (
+                {leftTab === 'leaderboard' && (
                   <LeaderboardPanel
                     rows={leaderboard}
                     loading={loadingLeaderboard}
@@ -725,11 +704,55 @@ export default function MatchDetailPage() {
                     onRefresh={() => loadLeaderboard(match.matchId)}
                   />
                 )}
+
+                {leftTab === 'ask' && (
+                  <AskMatchPanel matchId={match.matchId} />
+                )}
+
+                {leftTab === 'chat' && (
+                  <div className="lg:hidden">
+                    <ChatPanel
+                      messages={chatMessages}
+                      loading={loadingChat}
+                      error={chatError}
+                      sendError={chatSendError}
+                      sending={chatSending}
+                      disabled={isCatchingUp}
+                      currentUserId={user?.id || user?._id}
+                      onSend={handleSendChat}
+                    />
+                  </div>
+                )}
+                </div>
+              </div>
+
+              {/* Right Column: Dedicated Live Chat (desktop only; mobile uses the Chat tab above) */}
+              <div className="hidden lg:block lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-[#B91C1C]">Live Chat</h2>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+                    Realtime
+                  </span>
+                </div>
+
+                <ChatPanel
+                  messages={chatMessages}
+                  loading={loadingChat}
+                  error={chatError}
+                  sendError={chatSendError}
+                  sending={chatSending}
+                  disabled={isCatchingUp}
+                  currentUserId={user?.id || user?._id}
+                  onSend={handleSendChat}
+                />
               </div>
             </div>
           </>
         )}
       </main>
+
+      <Footer />
     </div>
   )
 }

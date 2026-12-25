@@ -20,8 +20,8 @@ const startServer = async () => {
     server.listen(PORT, async () => {
       console.log(`Server running on port ${PORT}`);
       await startSimulator({
-        onBall: (ball, match) => {
-          broadcastBall(ball, match);
+        onBall: (ball, match, lastResult) => {
+          broadcastBall(ball, match, lastResult);
           attachCommentaryInBackground(ball);
         },
         onOverComplete: async (overInfo) => {

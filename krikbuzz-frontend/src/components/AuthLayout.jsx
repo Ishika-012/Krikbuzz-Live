@@ -1,4 +1,5 @@
 import Navbar from './Navbar'
+import Footer from './Footer'
 
 export default function AuthLayout({ title, subtitle, children, footer }) {
   return (
@@ -23,6 +24,8 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
           )}
         </div>
       </main>
+
+      <Footer />
     </div>
   )
 }

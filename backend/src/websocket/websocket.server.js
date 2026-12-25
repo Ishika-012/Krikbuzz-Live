@@ -49,7 +49,7 @@ const broadcastToMatch = (matchId, payload) => {
   }
 }
 
-const broadcastBall = (ball, match = null) => {
+const broadcastBall = (ball, match = null, lastResult = null) => {
   const plainBall = ball.toObject ? ball.toObject() : ball;
   const payload = {
     type: "ball",
@@ -68,6 +68,7 @@ const broadcastBall = (ball, match = null) => {
       striker: match.striker,
       nonStriker: match.nonStriker,
       bowler: match.bowler,
+      ...(lastResult ? { lastResult } : {}),
     };
   }
 

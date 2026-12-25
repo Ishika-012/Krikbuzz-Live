@@ -44,7 +44,7 @@ const simulateBall = async (req, res, next) => {
       return res.status(409).json({ error: "A ball is already being simulated for this match, try again" });
     }
 
-    broadcastBall(result.ball, result.match);
+    broadcastBall(result.ball, result.match, result.lastResult);
     attachCommentaryInBackground(result.ball);
 
     if (result.overCompleted) {

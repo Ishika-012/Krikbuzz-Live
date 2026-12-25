@@ -152,6 +152,8 @@ async function simulateNextBall(matchId, hooks = {}) {
     const targetChased = match.innings === 2 && match.target !== null && newRuns >= match.target;
     const inningsEnded = allOut || oversFinished || targetChased;
 
+    let lastResult = null;
+
     if (inningsEnded) {
       if (match.innings === 1) {
         // Switch to innings 2
@@ -174,6 +176,18 @@ async function simulateNextBall(matchId, hooks = {}) {
         match.nextBatterIndex = 2;
         match.nextBowlerIndex = 1;
       } else {
+        // Compute match winner summary before looping into the next demo match
+        const target = match.target;
+        if (target !== null && newRuns >= target) {
+          const wicketsLeft = Math.max(0, 10 - newWickets);
+          lastResult = `${match.battingTeam} won by ${wicketsLeft} wicket${wicketsLeft === 1 ? "" : "s"}!`;
+        } else if (target !== null && newRuns === target - 1) {
+          lastResult = "Match Tied!";
+        } else if (target !== null) {
+          const runsShort = target - 1 - newRuns;
+          lastResult = `${match.bowlingTeam} won by ${runsShort} run${runsShort === 1 ? "" : "s"}!`;
+        }
+
         // Loop forever for demo match — keep lastSeq monotonically increasing!
         const firstBatting = getTeamLineup(match.teamA);
         const firstBowling = getTeamLineup(match.teamB);
@@ -206,7 +220,7 @@ async function simulateNextBall(matchId, hooks = {}) {
     await match.save();
 
     if (typeof hooks.onBall === "function") {
-      hooks.onBall(ball, match);
+      hooks.onBall(ball, match, lastResult);
     }
 
     if (overCompleted && typeof hooks.onOverComplete === "function") {
@@ -218,7 +232,7 @@ async function simulateNextBall(matchId, hooks = {}) {
       });
     }
 
-    return { ball, match, overCompleted, inningsEnded };
+    return { ball, match, overCompleted, inningsEnded, lastResult };
   } finally {
     activeLocks.delete(matchId);
   }
