@@ -2,24 +2,34 @@ const webPush = require("web-push");
 const PushSubscription = require("./push.model");
 
 let vapidConfigured = false;
+let vapidWarned = false;
 
 function ensureVapidConfigured() {
   if (vapidConfigured) return true;
-  const publicKey = process.env.VAPID_PUBLIC_KEY;
-  const privateKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || "mailto:admin@krikbuzz-live.app";
+  const publicKey = (process.env.VAPID_PUBLIC_KEY || "").trim();
+  const privateKey = (process.env.VAPID_PRIVATE_KEY || "").trim();
+  const subject = (process.env.VAPID_SUBJECT || "mailto:admin@krikbuzz-live.app").trim();
 
   if (!publicKey || !privateKey) {
     return false;
   }
 
-  webPush.setVapidDetails(subject, publicKey, privateKey);
-  vapidConfigured = true;
-  return true;
+  try {
+    webPush.setVapidDetails(subject, publicKey, privateKey);
+    vapidConfigured = true;
+    return true;
+  } catch (err) {
+    if (!vapidWarned) {
+      vapidWarned = true;
+      console.warn("Invalid VAPID config — push notifications disabled:", err.message);
+    }
+    return false;
+  }
 }
 
 function getPublicKey() {
-  return process.env.VAPID_PUBLIC_KEY || null;
+  const key = (process.env.VAPID_PUBLIC_KEY || "").trim();
+  return key || null;
 }
 
 async function saveSubscription(matchId, subscription) {

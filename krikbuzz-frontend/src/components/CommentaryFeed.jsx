@@ -67,11 +67,6 @@ export default function CommentaryFeed({ balls, loading }) {
                   <span className="text-xs font-bold text-slate-800">
                     {ball.bowler} to {ball.batter}
                   </span>
-                  {ball.commentary && (
-                    <span className="px-1.5 py-0 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-semibold">
-                      AI
-                    </span>
-                  )}
                 </div>
                 <p className="text-sm text-slate-700 mt-0.5 leading-snug">
                   {ball.commentary || (
