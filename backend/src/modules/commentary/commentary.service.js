@@ -1,6 +1,6 @@
 const Ball = require("../balls/ball.model");
 const { callGroq } = require("../../utils/groq");
-const { broadcastToMatch } = require("../../websocket/websocket.server");
+const { broadcastToMatch, getMatchClientCount } = require("../../websocket/websocket.server");
 
 const COMMENTARY_SYSTEM_INSTRUCTION = `
 Write ONE short, exciting cricket commentary line in simple English.
@@ -85,7 +85,9 @@ function attachCommentaryInBackground(ball) {
   // Fire-and-forget so live ball delivery is NEVER blocked (M6a)
   setImmediate(async () => {
     const canUseGroq =
-      Boolean(getCommentaryApiKey()) && Date.now() >= quotaCooldownUntil;
+      Boolean(getCommentaryApiKey()) &&
+      getMatchClientCount(plainBall.matchId) > 0 &&
+      Date.now() >= quotaCooldownUntil;
 
     if (!canUseGroq) {
       try {
