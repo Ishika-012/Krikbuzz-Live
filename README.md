@@ -172,7 +172,7 @@ npm run test:contract   # Live API & WebSocket contract tests against Render
 - **Innings highlights (`summary.service.js`):** Gemini `gemini-3.5-flash-lite` generating 3 crisp bullets from innings stats JSON (skipped when `0` fans are online; deterministic stat bullets fallback).
 
 ### Development AI usage
-- AI coding assistance was used during development for debugging, refactoring, UI layout iteration, test scaffolding, and documentation — all reviewed, tested live against MongoDB/Render/Vercel, and understood before committing.
+- Used AI as a coding assistant when stuck on debugging, testing edge cases, and drafting docs.
 
 ---
 
