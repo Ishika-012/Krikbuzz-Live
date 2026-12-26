@@ -28,6 +28,16 @@ const getRoomClients = (matchId) => {
 
 }
 
+const getMatchClientCount = (matchId) => {
+  const room = rooms.get(matchId);
+  if (!room) return 0;
+  let open = 0;
+  for (const client of room) {
+    if (client.readyState === WebSocket.OPEN) open += 1;
+  }
+  return open;
+};
+
 const broadcastToMatch = (matchId, payload) => {
   const clients = getRoomClients(matchId);
   const msg = JSON.stringify(payload);
@@ -159,6 +169,7 @@ module.exports = {
   initWebSocket,
   broadcastToMatch,
   broadcastBall,
+  getMatchClientCount,
 };
 
 

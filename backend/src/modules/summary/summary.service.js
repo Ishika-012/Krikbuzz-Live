@@ -1,6 +1,6 @@
 const Ball = require("../balls/ball.model");
 const { generateGeminiJson } = require("../../utils/gemini");
-const { broadcastToMatch } = require("../../websocket/websocket.server");
+const { broadcastToMatch, getMatchClientCount } = require("../../websocket/websocket.server");
 
 // In-memory cache of innings highlights for the current/latest match loop only (max 2: Inn 1 & Inn 2)
 const summariesByMatch = new Map();
@@ -117,7 +117,7 @@ function generateInningsSummaryInBackground({ matchId, loop, innings, battingTea
       const stats = buildInningsStats(balls);
       let highlights = null;
 
-      if (process.env.GEMINI_API) {
+      if (process.env.GEMINI_API && getMatchClientCount(matchId) > 0) {
         try {
           const result = await generateGeminiJson({
             apiKey: process.env.GEMINI_API,
