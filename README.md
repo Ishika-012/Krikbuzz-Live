@@ -34,7 +34,7 @@ A real-time, mobile-first cricket match centre built for live ball-by-ball updat
 
 - **Frontend:** React 19, Vite, Tailwind CSS v4, React Router, Lucide Icons (`krikbuzz-frontend/`)
 - **Backend:** Node.js, Express 5, `ws` (native WebSockets), MongoDB + Mongoose, Zod, JWT, `bcryptjs` (`backend/`)
-- **AI:** Google Gemini REST API (`gemini-3.5-flash-lite`)
+- **AI:** Groq REST API (`openai/gpt-oss-20b`) for live ball commentary; Google Gemini REST API (`gemini-3.5-flash-lite`) for Ask the Match, chat moderation, and innings highlights
 
 ---
 
@@ -95,10 +95,17 @@ JWT_EXPIRES_IN=7d
 # Match Simulator (optional)
 DEMO_MAX_OVERS=20
 
-# Gemini AI
+# Gemini AI (chat moderation, Ask the match, innings highlights)
 GEMINI_API=your_gemini_api_key_here
-# Optional separate key for ball-by-ball commentary
-GEMINI_COMMENTARY_API=your_second_gemini_api_key_here
+
+# Groq AI (ball-by-ball commentary)
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-20b
+
+# Web Push (VAPID keys for wicket notifications)
+VAPID_PUBLIC_KEY=your_vapid_public_key_here
+VAPID_PRIVATE_KEY=your_vapid_private_key_here
+VAPID_SUBJECT=mailto:admin@krikbuzz-live.app
 ```
 
 ---
@@ -120,6 +127,52 @@ npm install
 npm run dev
 ```
 Runs at `http://localhost:5173` (Vite proxies `/api` and `/ws` to `http://localhost:5000`).
+
+### 3. Run Tests
+```powershell
+cd backend
+npm test                # Unit tests (offline, zero DB/network needed)
+npm run test:contract   # Live API & WebSocket contract tests against Render
+```
+
+---
+
+## Test Logins
+
+- **Admin:** `admin@gmail.com` / `admin1234` (access to `Simulate`, `Pause`, and `Resume` controls on the match scoreboard)
+- **Fan:** sign up any account at `/signup` (passwords require 8+ chars, 1 uppercase, 1 digit, and 1 special character)
+
+---
+
+## Feature Status
+
+| Area | Requirement | Status |
+| :--- | :--- | :--- |
+| **M1** | Auth (`signup`/`login`), JWT Bearer, server-enforced `fan`/`admin` roles | ✅ Done |
+| **M2** | Sequenced live feed (`demo` match, 2.5s interval, legal-ball overs, run rate) | ✅ Done |
+| **M3** | WebSocket fan-out (<1s) + ordered reconnect replay via `since=<seq>` | ✅ Done |
+| **M4** | Next-over predictions (`0-5`, `6-10`, `11+`), locking, `10`/`3`/`0` scoring, leaderboard | ✅ Done |
+| **M5** | Realtime fan chat, `5/10s` rate limit (`429`), AI + fallback moderation (`422`) | ✅ Done |
+| **M6** | Non-blocking ball commentary + grounded Ask the Match with refusal guardrails | ✅ Done |
+| **M7** | Responsive mobile-first UI, loading/empty/error states, ARIA & keyboard basics | ✅ Done |
+| **G1** | Multi-instance WebSocket scaling with Redis Pub/Sub | ⏳ Not implemented |
+| **G2** | AI innings summary with 3 highlights on innings end (right-side drawer) | ✅ Done |
+| **Bonus** | Web Push wicket notifications (`web-push` + VAPID + Service Worker) | ✅ Done |
+| **Bonus** | Voice "Ask the Match" (Web Speech API dictation into input) | ✅ Done |
+| **Bonus** | PWA offline scorecard | ⏳ Skipped |
+
+---
+
+## AI Usage Log
+
+### Runtime AI inside the app
+- **Ball-by-ball commentary (`commentary.service.js`):** Groq `openai/gpt-oss-20b` using strictly the single delivery's JSON payload. Skips AI when `0` WebSocket clients are connected; falls back to deterministic templates on `429`/timeout.
+- **Ask the Match (`ask.service.js`):** Gemini `gemini-3.5-flash-lite` grounded strictly on pre-computed MongoDB match stats JSON, refusing out-of-scope questions, with a deterministic local stats fallback on `429`.
+- **Chat moderation (`chat.service.js`):** Gemini `gemini-3.5-flash-lite` returning HTTP `422` for abusive/harmful messages, backed by a zero-token cheer fast-path and local profanity/threat regex fallback when Gemini is unavailable.
+- **Innings highlights (`summary.service.js`):** Gemini `gemini-3.5-flash-lite` generating 3 crisp bullets from innings stats JSON (skipped when `0` fans are online; deterministic stat bullets fallback).
+
+### Development AI usage
+- AI coding assistance was used during development for debugging, refactoring, UI layout iteration, test scaffolding, and documentation — all reviewed, tested live against MongoDB/Render/Vercel, and understood before committing.
 
 ---
 
