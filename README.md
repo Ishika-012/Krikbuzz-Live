@@ -20,7 +20,7 @@ A real-time, mobile-first cricket match centre built for live ball-by-ball updat
 - **Moderated Fan Chat (M5):** Real-time per-match chat stored in its own `chatmessages` collection, protected by a per-user sliding-window rate limit (**5 messages / 10 seconds** → HTTP `429`) and **Gemini AI moderation** blocking slurs, hate speech, bullying, harassment, threats, vulgar/double-meaning content, profanity, and spam (HTTP `422`).
 - **Grounded AI Features (M6):**
   - **AI Commentary:** Non-blocking, fire-and-forget 1-line commentary (max 10 words, simple English) generated strictly from that ball's data via `GEMINI_COMMENTARY_API`, with a 60s `429` cooldown and clean fallback line so the live feed never blocks or flickers.
-  - **Ask the Match:** Answers questions strictly from pre-computed MongoDB match stats (batters, bowlers, over summaries, last ball, last wicket, totals) via `GEMINI_API`, refusing out-of-scope questions (weather, venue, career stats) and falling back to deterministic local stats on rate limits.
+  - **Ask the Match:** Answers questions strictly from pre-computed MongoDB match stats (batters, bowlers, over summaries, last ball, last wicket, totals) via `GEMINI_API`, refusing out-of-scope questions (weather, venue, career stats).
 - **Admin Controls:** Strict `admin`-only endpoints for manual ball simulation (`POST /api/matches/:id/simulate`) plus Pause / Resume / Status controls.
 - **Bonus & Good-to-Have Features:**
   - **Web Push Wicket Notifications (`web-push` + VAPID):** Real server-sent OS push alerts whenever a wicket falls — works even when the tab is closed, with a one-time opt-in banner and header bell toggle (`public/sw.js`).
@@ -141,25 +141,6 @@ npm run test:contract   # Live API & WebSocket contract tests against Render
 
 - **Admin:** `admin@gmail.com` / `admin1234` (access to `Simulate`, `Pause`, and `Resume` controls on the match scoreboard)
 - **Fan:** sign up any account at `/signup` (passwords require 8+ chars, 1 uppercase, 1 digit, and 1 special character)
-
----
-
-## Feature Status
-
-| Area | Requirement | Status |
-| :--- | :--- | :--- |
-| **M1** | Auth (`signup`/`login`), JWT Bearer, server-enforced `fan`/`admin` roles | ✅ Done |
-| **M2** | Sequenced live feed (`demo` match, 2.5s interval, legal-ball overs, run rate) | ✅ Done |
-| **M3** | WebSocket fan-out (<1s) + ordered reconnect replay via `since=<seq>` | ✅ Done |
-| **M4** | Next-over predictions (`0-5`, `6-10`, `11+`), locking, `10`/`3`/`0` scoring, leaderboard | ✅ Done |
-| **M5** | Realtime fan chat, `5/10s` rate limit (`429`), AI + fallback moderation (`422`) | ✅ Done |
-| **M6** | Non-blocking ball commentary + grounded Ask the Match with refusal guardrails | ✅ Done |
-| **M7** | Responsive mobile-first UI, loading/empty/error states, ARIA & keyboard basics | ✅ Done |
-| **G1** | Multi-instance WebSocket scaling with Redis Pub/Sub | ⏳ Not implemented |
-| **G2** | AI innings summary with 3 highlights on innings end (right-side drawer) | ✅ Done |
-| **Bonus** | Web Push wicket notifications (`web-push` + VAPID + Service Worker) | ✅ Done |
-| **Bonus** | Voice "Ask the Match" (Web Speech API dictation into input) | ✅ Done |
-| **Bonus** | PWA offline scorecard | ⏳ Skipped |
 
 ---
 
