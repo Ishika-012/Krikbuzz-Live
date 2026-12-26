@@ -7,6 +7,8 @@ const { startSimulator, stopSimulator } = require("./simulator/simulator.schedul
 const { initWebSocket, broadcastBall } = require("./websocket/websocket.server");
 const { scoreCompletedOver } = require("./modules/predictions/prediction.service");
 const { attachCommentaryInBackground } = require("./modules/commentary/commentary.service");
+const { sendWicketNotificationInBackground } = require("./modules/push/push.service");
+const { generateInningsSummaryInBackground } = require("./modules/summary/summary.service");
 
 const PORT = process.env.PORT || 5000;
 
@@ -23,6 +25,17 @@ const startServer = async () => {
         onBall: (ball, match, lastResult) => {
           broadcastBall(ball, match, lastResult);
           attachCommentaryInBackground(ball);
+          sendWicketNotificationInBackground(ball);
+
+          // G2: generate 3-highlight AI summary whenever an innings ends
+          if (match.innings !== ball.innings || match.loop !== ball.loop) {
+            generateInningsSummaryInBackground({
+              matchId: ball.matchId,
+              loop: ball.loop,
+              innings: ball.innings,
+              battingTeam: ball.innings === 1 ? match.teamA : match.teamB,
+            });
+          }
         },
         onOverComplete: async (overInfo) => {
           try {

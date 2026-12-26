@@ -1,5 +1,5 @@
 const Ball = require("../balls/ball.model");
-const { callGemini } = require("../../utils/gemini");
+const { callGroq } = require("../../utils/groq");
 const { broadcastToMatch } = require("../../websocket/websocket.server");
 
 const COMMENTARY_SYSTEM_INSTRUCTION = `
@@ -29,7 +29,7 @@ function buildBallPrompt(ball) {
 }
 
 function getCommentaryApiKey() {
-  return process.env.GEMINI_COMMENTARY_API || process.env.GEMINI_API;
+  return process.env.GROQ_API_KEY;
 }
 
 async function generateBallCommentary(ball) {
@@ -38,7 +38,7 @@ async function generateBallCommentary(ball) {
     return null;
   }
 
-  const text = await callGemini({
+  const text = await callGroq({
     apiKey,
     systemInstruction: COMMENTARY_SYSTEM_INSTRUCTION,
     prompt: buildBallPrompt(ball),
@@ -84,10 +84,10 @@ function attachCommentaryInBackground(ball) {
 
   // Fire-and-forget so live ball delivery is NEVER blocked (M6a)
   setImmediate(async () => {
-    const canUseGemini =
+    const canUseGroq =
       Boolean(getCommentaryApiKey()) && Date.now() >= quotaCooldownUntil;
 
-    if (!canUseGemini) {
+    if (!canUseGroq) {
       try {
         await saveAndBroadcast(buildFallbackCommentary(plainBall), false);
       } catch (err) {
@@ -105,7 +105,7 @@ function attachCommentaryInBackground(ball) {
     } catch (err) {
       if (err && err.statusCode === 429) {
         quotaCooldownUntil = Date.now() + RATE_LIMIT_COOLDOWN_MS;
-        console.warn("Gemini quota hit (429) — pausing AI commentary for 60s and using fallback.");
+        console.warn("Groq quota hit (429) — pausing AI commentary for 60s and using fallback.");
       } else {
         console.warn("AI commentary skipped:", err.message);
       }

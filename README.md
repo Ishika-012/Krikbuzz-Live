@@ -22,6 +22,10 @@ A real-time, mobile-first cricket match centre built for live ball-by-ball updat
   - **AI Commentary:** Non-blocking, fire-and-forget 1-line commentary (max 10 words, simple English) generated strictly from that ball's data via `GEMINI_COMMENTARY_API`, with a 60s `429` cooldown and clean fallback line so the live feed never blocks or flickers.
   - **Ask the Match:** Answers questions strictly from pre-computed MongoDB match stats (batters, bowlers, over summaries, last ball, last wicket, totals) via `GEMINI_API`, refusing out-of-scope questions (weather, venue, career stats) and falling back to deterministic local stats on rate limits.
 - **Admin Controls:** Strict `admin`-only endpoints for manual ball simulation (`POST /api/matches/:id/simulate`) plus Pause / Resume / Status controls.
+- **Bonus & Good-to-Have Features:**
+  - **Web Push Wicket Notifications (`web-push` + VAPID):** Real server-sent OS push alerts whenever a wicket falls — works even when the tab is closed, with a one-time opt-in banner and header bell toggle (`public/sw.js`).
+  - **Voice "Ask the Match":** Built-in browser `SpeechRecognition` mic button inside the Ask Match tab for hands-free questions.
+  - **AI Innings Summary (G2):** Auto-generates 3 grounded highlight bullets when an innings ends (with deterministic stats fallback if Gemini is rate-limited) and pushes them live over WebSocket.
 - **Mobile-First UI (M7):** Responsive React + Vite + Tailwind CSS light-mode interface with loading, empty, and error states, `aria-*` roles/labels, and keyboard-friendly forms.
 
 ---
@@ -134,6 +138,10 @@ Runs at `http://localhost:5173` (Vite proxies `/api` and `/ws` to `http://localh
 | `GET` | `/api/matches/:id/chat?limit=50` | Public | Recent chat history (chronological) |
 | `POST` | `/api/matches/:id/chat` | Bearer | `{ text }` — rate limit `429`, moderation `422` |
 | `POST` | `/api/matches/:id/ask` | Public | `{ question }` → `{ answer }` |
+| `GET` | `/api/matches/:id/summary` | Public | Latest innings summary with 3 highlights |
+| `GET` | `/api/push/vapid-public-key` | Public | Returns `{ publicKey }` for Web Push |
+| `POST` | `/api/matches/:id/push/subscribe` | Public | Saves browser push subscription for wicket alerts |
+| `POST` | `/api/matches/:id/push/unsubscribe` | Public | Removes browser push subscription |
 | `POST` | `/api/matches/:id/simulate` | Admin | Bowls 1 delivery manually (`403` for `fan`) |
 | `POST` | `/api/matches/:id/simulator/pause` | Admin | Pauses the auto-simulator |
 | `POST` | `/api/matches/:id/simulator/resume` | Admin | Resumes the auto-simulator |

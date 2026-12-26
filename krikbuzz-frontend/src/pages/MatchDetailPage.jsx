@@ -3,19 +3,23 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
+  Bell,
   CircleHelp,
+  ListChecks,
   Loader2,
   MessageSquare,
   Radio,
   RefreshCw,
   Target,
   Trophy,
+  X,
 } from 'lucide-react'
 
 import { useAuth } from '../context/AuthContext'
 import {
   fetchBallsSince,
   fetchChatMessages,
+  fetchLatestSummary,
   fetchLeaderboard,
   fetchMatches,
   fetchMyPredictions,
@@ -27,6 +31,7 @@ import {
   submitPrediction,
 } from '../api/matches'
 import { useMatchSocket } from '../hooks/useMatchSocket'
+import { useWicketPush } from '../hooks/useWicketPush'
 import Navbar from '../components/Navbar'
 import ScoreboardCard from '../components/ScoreboardCard'
 import QuickPredictStrip from '../components/QuickPredictStrip'
@@ -91,7 +96,26 @@ export default function MatchDetailPage() {
   const [togglingSimulator, setTogglingSimulator] = useState(false)
   const [lastResult, setLastResult] = useState(null)
   const lastResultTimerRef = useRef(null)
+  const [highlightsList, setHighlightsList] = useState([])
+  const [highlightsOpen, setHighlightsOpen] = useState(false)
   const [actionError, setActionError] = useState('')
+  const wicketPush = useWicketPush(matchId)
+  const [pushPromptDismissed, setPushPromptDismissed] = useState(() => {
+    try {
+      return localStorage.getItem('krikbuzz_push_prompt_dismissed') === '1'
+    } catch {
+      return false
+    }
+  })
+
+  const dismissPushPrompt = () => {
+    setPushPromptDismissed(true)
+    try {
+      localStorage.setItem('krikbuzz_push_prompt_dismissed', '1')
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   // Tabs
   const [leftTab, setLeftTab] = useState('commentary') // 'commentary' | 'predict' | 'leaderboard' | 'ask'
@@ -217,6 +241,15 @@ export default function MatchDetailPage() {
     loadMyPredictions(matchId)
     loadLeaderboard(matchId)
     loadChatMessages(matchId)
+    fetchLatestSummary(matchId)
+      .then((data) => {
+        if (Array.isArray(data?.summaries) && data.summaries.length > 0) {
+          setHighlightsList(data.summaries)
+        } else if (data?.summary) {
+          setHighlightsList([data.summary])
+        }
+      })
+      .catch(() => {})
     if (user?.role === 'admin') {
       fetchSimulatorStatus(matchId)
         .then((data) => {
@@ -301,6 +334,27 @@ export default function MatchDetailPage() {
           loadMyPredictions(ball.matchId)
           loadLeaderboard(ball.matchId)
         }, 450)
+      }
+
+      // Guarantee Innings Highlights appear live without refresh even if a WS frame is missed
+      const inningsJustEnded =
+        ms && (ms.innings !== ball.innings || ms.loop !== ball.loop)
+      if (inningsJustEnded) {
+        setTimeout(() => {
+          fetchLatestSummary(ball.matchId)
+            .then((data) => {
+              const incoming = Array.isArray(data?.summaries)
+                ? data.summaries
+                : data?.summary
+                ? [data.summary]
+                : []
+              if (incoming.length > 0) {
+                setHighlightsList(incoming)
+                setHighlightsOpen(true)
+              }
+            })
+            .catch(() => {})
+        }, 1800)
       }
     },
     [loadMyPredictions, loadLeaderboard]
@@ -404,6 +458,18 @@ export default function MatchDetailPage() {
     }
   }, [])
 
+  const handleInningsSummary = useCallback((summary) => {
+    if (summary && Array.isArray(summary.highlights) && summary.highlights.length > 0) {
+      setHighlightsList((prev) => {
+        const sameMatch = prev.filter(
+          (s) => s.loop === summary.loop && s.innings !== summary.innings
+        )
+        return [summary, ...sameMatch].slice(0, 2)
+      })
+      setHighlightsOpen(true)
+    }
+  }, [])
+
   const { status: wsStatus } = useMatchSocket(
     matchId || null,
     handleIncomingBall,
@@ -411,7 +477,8 @@ export default function MatchDetailPage() {
     handleIncomingChat,
     handleIncomingCommentary,
     handleSimulatorStatus,
-    wsReadySeq ?? 0
+    wsReadySeq ?? 0,
+    handleInningsSummary
   )
 
   useEffect(() => {
@@ -563,8 +630,78 @@ export default function MatchDetailPage() {
     <div className="min-h-[100dvh] bg-[#F4F6F9] flex flex-col">
       <Navbar />
 
+      {/* Right-Side Highlights Drawer Panel */}
+      {highlightsOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            className="absolute inset-0 bg-slate-900/30 backdrop-blur-[1px]"
+            onClick={() => setHighlightsOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Match highlights"
+            className="relative z-10 w-full max-w-sm bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col"
+          >
+            <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-[#FBF7F0]">
+              <div className="flex items-center gap-2">
+                <ListChecks className="w-4 h-4 text-[#DC2626]" aria-hidden="true" />
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Match Highlights
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHighlightsOpen(false)}
+                aria-label="Close highlights panel"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#F4F6F9]">
+              {highlightsList.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+                  No innings highlights yet. Highlights appear here automatically as soon as an innings finishes!
+                </div>
+              ) : (
+                highlightsList.map((summary) => (
+                  <div
+                    key={`${summary.loop}-${summary.innings}`}
+                    className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] font-bold">
+                        INNINGS {summary.innings} HIGHLIGHTS
+                      </span>
+                      <span className="font-bold text-slate-700 tabular-nums">
+                        {summary.battingTeam} · {summary.score}
+                      </span>
+                    </div>
+
+                    <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                      {summary.highlights.slice(0, 3).map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span
+                            className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#DC2626] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-4 sm:py-5 space-y-4">
-        <div className="flex items-center">
+        <div className="flex items-center justify-between gap-3">
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#DC2626] transition"
@@ -572,6 +709,20 @@ export default function MatchDetailPage() {
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             All matches
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setHighlightsOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#FEF2F2] border border-slate-200 hover:border-[#FECACA] text-xs font-semibold text-slate-700 hover:text-[#B91C1C] shadow-xs transition cursor-pointer"
+          >
+            <ListChecks className="w-3.5 h-3.5 text-[#DC2626]" aria-hidden="true" />
+            Highlights
+            {highlightsList.length > 0 && (
+              <span className="px-1.5 py-0 rounded-full bg-[#DC2626] text-white text-[10px] font-bold tabular-nums">
+                {highlightsList.length}
+              </span>
+            )}
+          </button>
         </div>
 
         {loadingMatch && (
@@ -614,13 +765,13 @@ export default function MatchDetailPage() {
 
         {!loadingMatch && !loadError && match && (
           <>
-            {actionError && (
+            {(actionError || wicketPush.error) && (
               <div
                 role="alert"
                 className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700 flex items-center gap-2"
               >
                 <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {actionError}
+                {actionError || wicketPush.error}
               </div>
             )}
 
@@ -635,7 +786,49 @@ export default function MatchDetailPage() {
               togglingSimulator={togglingSimulator}
               onToggleSimulator={handleToggleSimulator}
               lastResult={lastResult}
+              pushSupported={wicketPush.supported}
+              pushSubscribed={wicketPush.subscribed}
+              pushBusy={wicketPush.busy}
+              onTogglePush={wicketPush.toggle}
             />
+
+            {/* One-time opt-in prompt for wicket push alerts */}
+            {wicketPush.supported && !wicketPush.subscribed && !pushPromptDismissed && (
+              <div className="predict-slide-in bg-[#FFFDF9] border border-[#D6C6AE] rounded-2xl px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5 text-slate-700">
+                  <span className="w-7 h-7 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] flex items-center justify-center shrink-0">
+                    <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                  <span>
+                    <strong className="text-slate-900">Never miss a wicket!</strong>{' '}
+                    Turn on instant push alerts even if you switch tabs.
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={dismissPushPrompt}
+                    className="px-3 py-1.5 rounded-lg text-slate-500 hover:bg-slate-100 font-semibold transition cursor-pointer"
+                  >
+                    Not now
+                  </button>
+                  <button
+                    type="button"
+                    disabled={wicketPush.busy}
+                    onClick={async () => {
+                      await wicketPush.toggle()
+                      dismissPushPrompt()
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-60 text-white font-semibold transition cursor-pointer"
+                  >
+                    {wicketPush.busy && (
+                      <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                    )}
+                    Enable alerts
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Left Column */}

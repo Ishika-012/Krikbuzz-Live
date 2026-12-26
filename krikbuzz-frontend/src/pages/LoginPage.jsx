@@ -86,7 +86,7 @@ export default function LoginPage() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-4">
         {formError && (
           <div
             role="alert"
@@ -108,7 +108,7 @@ export default function LoginPage() {
             value={form.email}
             onChange={handleChange('email')}
             placeholder="you@example.com"
-            autoComplete="email"
+            autoComplete="off"
             required
             aria-invalid={Boolean(fieldErrors.email)}
             aria-describedby={fieldErrors.email ? 'email-error' : undefined}
@@ -129,6 +129,7 @@ export default function LoginPage() {
           id="password"
           value={form.password}
           onChange={handleChange('password')}
+          autoComplete="new-password"
           error={fieldErrors.password}
         />
 

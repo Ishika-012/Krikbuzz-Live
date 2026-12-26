@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, Loader2, Send } from 'lucide-react'
+import { AlertCircle, Loader2, Mic, MicOff, Send } from 'lucide-react'
 import { askMatch } from '../api/matches'
 
 const QUICK_QUESTIONS = [
@@ -9,18 +9,41 @@ const QUICK_QUESTIONS = [
   'Who is currently on strike?',
 ]
 
+function getSpeechRecognition() {
+  if (typeof window === 'undefined') return null
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null
+}
+
 export default function AskMatchPanel({ matchId }) {
   const [question, setQuestion] = useState('')
   const [thread, setThread] = useState([])
   const [asking, setAsking] = useState(false)
+  const [listening, setListening] = useState(false)
   const [error, setError] = useState('')
   const listRef = useRef(null)
+  const recognitionRef = useRef(null)
+
+  const voiceSupported = Boolean(getSpeechRecognition())
 
   useEffect(() => {
     setThread([])
     setError('')
     setQuestion('')
+    setListening(false)
+    if (recognitionRef.current) {
+      recognitionRef.current.abort()
+      recognitionRef.current = null
+    }
   }, [matchId])
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.abort()
+        recognitionRef.current = null
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (listRef.current) {
@@ -54,8 +77,75 @@ export default function AskMatchPanel({ matchId }) {
     }
   }
 
+  const toggleVoice = () => {
+    const SpeechRecognition = getSpeechRecognition()
+    if (!SpeechRecognition) {
+      setError('Voice input is not supported in this browser.')
+      return
+    }
+
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop()
+      setListening(false)
+      return
+    }
+
+    setError('')
+    const recognition = new SpeechRecognition()
+    recognition.lang = 'en-IN'
+    recognition.continuous = true
+    recognition.interimResults = true
+    recognition.maxAlternatives = 1
+    recognitionRef.current = recognition
+
+    // Keep whatever text was already typed before starting voice
+    const baseText = question.trim() ? `${question.trim()} ` : ''
+    let finalTranscript = ''
+
+    recognition.onstart = () => setListening(true)
+
+    recognition.onresult = (event) => {
+      let interimTranscript = ''
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const chunk = event.results[i][0]?.transcript || ''
+        if (event.results[i].isFinal) {
+          finalTranscript += chunk
+        } else {
+          interimTranscript += chunk
+        }
+      }
+      // Write live into the input box — user reviews and clicks Send themselves
+      setQuestion((baseText + finalTranscript + interimTranscript).trimStart())
+    }
+
+    recognition.onerror = (event) => {
+      if (event.error === 'not-allowed') {
+        setError('Microphone permission denied. Allow mic access to use voice.')
+      } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
+        setError('Could not hear your question. Please try again.')
+      }
+      setListening(false)
+    }
+
+    recognition.onend = () => {
+      setListening(false)
+      recognitionRef.current = null
+    }
+
+    try {
+      recognition.start()
+    } catch {
+      setListening(false)
+      setError('Could not start voice recognition.')
+    }
+  }
+
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop()
+      setListening(false)
+    }
     submitQuestion(question)
   }
 
@@ -83,7 +173,7 @@ export default function AskMatchPanel({ matchId }) {
       >
         {thread.length === 0 && !asking ? (
           <div className="h-full flex items-center justify-center text-center text-xs text-slate-400 px-6">
-            Ask anything about the current match — answers come strictly from stored ball and player data.
+            Ask anything about the current match by typing or tapping the mic — answers come strictly from stored ball and player data.
           </div>
         ) : (
           thread.map((item) => (
@@ -135,10 +225,35 @@ export default function AskMatchPanel({ matchId }) {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             maxLength={300}
-            placeholder="Ask about top scorer, wickets, extras..."
+            placeholder={
+              listening ? 'Listening... speak your question' : 'Ask about top scorer, wickets, extras...'
+            }
             aria-label="Ask a question about the match"
             className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#DC2626]/20 focus:border-[#DC2626]"
           />
+
+          {voiceSupported && (
+            <button
+              type="button"
+              onClick={toggleVoice}
+              disabled={asking}
+              aria-pressed={listening}
+              aria-label={listening ? 'Stop voice input' : 'Ask by voice'}
+              title={listening ? 'Stop listening' : 'Ask by voice'}
+              className={`inline-flex items-center justify-center rounded-xl border p-2.5 transition cursor-pointer shrink-0 disabled:opacity-50 ${
+                listening
+                  ? 'bg-[#DC2626] border-[#B91C1C] text-white animate-pulse'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-[#FEF2F2] hover:border-[#FECACA] hover:text-[#DC2626]'
+              }`}
+            >
+              {listening ? (
+                <MicOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Mic className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          )}
+
           <button
             type="submit"
             disabled={asking || !question.trim()}

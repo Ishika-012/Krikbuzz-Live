@@ -62,3 +62,25 @@ export function askMatch(matchId, question) {
     body: { question },
   })
 }
+
+export function fetchLatestSummary(matchId) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/summary`)
+}
+
+export function fetchVapidPublicKey() {
+  return apiRequest('/api/push/vapid-public-key')
+}
+
+export function subscribeToPush(matchId, subscription) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/push/subscribe`, {
+    method: 'POST',
+    body: { subscription },
+  })
+}
+
+export function unsubscribeFromPush(matchId, endpoint) {
+  return apiRequest(`/api/matches/${encodeURIComponent(matchId)}/push/unsubscribe`, {
+    method: 'POST',
+    body: { endpoint },
+  })
+}

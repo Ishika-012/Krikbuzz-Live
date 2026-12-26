@@ -9,7 +9,7 @@ import Footer from '../components/Footer'
 const FEATURES = [
   {
     title: 'Ball-by-ball live',
-    desc: 'Sub-second score updates with seamless reconnect catch-up.',
+    desc: 'Sub-second score updates, reconnect catch-up, and wicket push alerts.',
   },
   {
     title: 'Predict every over',

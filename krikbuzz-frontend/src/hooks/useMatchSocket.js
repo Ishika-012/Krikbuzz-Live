@@ -42,7 +42,8 @@ export function useMatchSocket(
   onChat = null,
   onCommentary = null,
   onSimulatorStatus = null,
-  initialSeq = 0
+  initialSeq = 0,
+  onSummary = null
 ) {
   const [status, setStatus] = useState('disconnected') // 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
   const lastSeqRef = useRef(initialSeq || 0)
@@ -50,10 +51,12 @@ export function useMatchSocket(
   const onChatRef = useRef(onChat)
   const onCommentaryRef = useRef(onCommentary)
   const onSimulatorStatusRef = useRef(onSimulatorStatus)
+  const onSummaryRef = useRef(onSummary)
   onBallRef.current = onBall
   onChatRef.current = onChat
   onCommentaryRef.current = onCommentary
   onSimulatorStatusRef.current = onSimulatorStatus
+  onSummaryRef.current = onSummary
 
   // Sync ref whenever initialSeq is initialized for a match
   useEffect(() => {
@@ -100,6 +103,8 @@ export function useMatchSocket(
             onCommentaryRef.current?.(payload)
           } else if (payload.type === 'simulator_status') {
             onSimulatorStatusRef.current?.(payload)
+          } else if (payload.type === 'innings_summary') {
+            onSummaryRef.current?.(payload)
           }
         } catch {
           // Ignore malformed payloads

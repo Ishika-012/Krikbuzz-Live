@@ -9,6 +9,8 @@ const {
 const { broadcastBall, broadcastToMatch } = require("../../websocket/websocket.server");
 const { scoreCompletedOver } = require("../predictions/prediction.service");
 const { attachCommentaryInBackground } = require("../commentary/commentary.service");
+const { sendWicketNotificationInBackground } = require("../push/push.service");
+const { generateInningsSummaryInBackground } = require("../summary/summary.service");
 
 const listMatches = async (req, res, next) => {
   try {
@@ -46,6 +48,17 @@ const simulateBall = async (req, res, next) => {
 
     broadcastBall(result.ball, result.match, result.lastResult);
     attachCommentaryInBackground(result.ball);
+    sendWicketNotificationInBackground(result.ball);
+
+    if (result.inningsEnded) {
+      generateInningsSummaryInBackground({
+        matchId: result.ball.matchId,
+        loop: result.ball.loop,
+        innings: result.ball.innings,
+        battingTeam:
+          result.ball.innings === 1 ? result.match.teamA : result.match.teamB,
+      });
+    }
 
     if (result.overCompleted) {
       await scoreCompletedOver({

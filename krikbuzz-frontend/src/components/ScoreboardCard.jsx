@@ -1,4 +1,4 @@
-import { Play, Pause, Loader2, Trophy } from 'lucide-react'
+import { Bell, BellOff, Play, Pause, Loader2, Trophy } from 'lucide-react'
 import BallBadge from './BallBadge'
 
 const TEAM_THEME = {
@@ -39,6 +39,10 @@ export default function ScoreboardCard({
   togglingSimulator = false,
   onToggleSimulator,
   lastResult = null,
+  pushSupported = false,
+  pushSubscribed = false,
+  pushBusy = false,
+  onTogglePush,
 }) {
   const scoreboard = latestBall?.scoreboard || match.score || {
     runs: 0,
@@ -94,6 +98,33 @@ export default function ScoreboardCard({
           <span className="px-2.5 py-0.5 rounded-full bg-[#FBF7F0]/90 border border-[#D6C6AE] text-slate-700 font-semibold tabular-nums">
             Inn {match.innings} of 2 · {match.maxOvers || 20} Overs
           </span>
+
+          {pushSupported && (
+            <button
+              type="button"
+              onClick={onTogglePush}
+              disabled={pushBusy}
+              aria-pressed={pushSubscribed}
+              aria-label={pushSubscribed ? 'Disable wicket alerts' : 'Enable wicket alerts'}
+              title={pushSubscribed ? 'Wicket alerts ON (click to turn off)' : 'Get push alerts for wickets'}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold transition cursor-pointer disabled:opacity-60 ${
+                pushSubscribed
+                  ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                  : 'bg-[#FBF7F0] border-[#D6C6AE] text-slate-700 hover:bg-white'
+              }`}
+            >
+              {pushBusy ? (
+                <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+              ) : pushSubscribed ? (
+                <Bell className="w-3 h-3 fill-current" aria-hidden="true" />
+              ) : (
+                <BellOff className="w-3 h-3" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">
+                {pushSubscribed ? 'Alerts On' : 'Wicket Alerts'}
+              </span>
+            </button>
+          )}
 
           {isAdmin && (
             <>

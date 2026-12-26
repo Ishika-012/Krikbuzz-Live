@@ -7,6 +7,8 @@ const predictionRoutes = require("./modules/predictions/prediction.routes");
 const leaderboardRoutes = require("./modules/leaderboard/leaderboard.routes");
 const chatRoutes = require("./modules/chat/chat.routes");
 const askRoutes = require("./modules/ask/ask.routes");
+const pushRoutes = require("./modules/push/push.routes");
+const summaryRoutes = require("./modules/summary/summary.routes");
 const app = express();
 
 //Middlewares
@@ -30,6 +32,8 @@ app.use("/api/matches", predictionRoutes);
 app.use("/api/matches", leaderboardRoutes);
 app.use("/api/matches", chatRoutes);
 app.use("/api/matches", askRoutes);
+app.use("/api/matches", summaryRoutes);
+app.use("/api", pushRoutes);
 
 // Error handler
 app.use((err, req, res, next) => {

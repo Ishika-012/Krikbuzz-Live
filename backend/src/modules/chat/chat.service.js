@@ -58,9 +58,25 @@ function isObviouslySafe(text) {
   return SAFE_CHEERS.has(normalized);
 }
 
+const LOCAL_BLOCK_PATTERNS = [
+  { regex: /\b(fuck|fucking|motherfucker|shit|bullshit|bitch|asshole|bastard|dick|cock|pussy|whore|slut|cunt)\b/i, reason: "Contains severe profanity or abusive language" },
+  { regex: /\b(kill yourself|kys|i will kill you|beat you up|die you|hurt you)\b/i, reason: "Contains threats or harassment" },
+  { regex: /\b(pathetic loser|shut up|nobody likes you|worthless idiot|stupid idiot)\b/i, reason: "Contains bullying or personal attacks" },
+  { regex: /(win free cash|click here|free money|bit\.ly\/|t\.me\/|crypto giveaway)/i, reason: "Spam, phishing, or scam link" },
+];
+
+function localModerationFallback(text) {
+  for (const rule of LOCAL_BLOCK_PATTERNS) {
+    if (rule.regex.test(text)) {
+      return { blocked: true, reason: rule.reason };
+    }
+  }
+  return { blocked: false, reason: "" };
+}
+
 async function moderateMessage(text) {
   if (!process.env.GEMINI_API) {
-    return { blocked: false, reason: "" };
+    return localModerationFallback(text);
   }
 
   if (isObviouslySafe(text)) {
@@ -84,11 +100,11 @@ async function moderateMessage(text) {
       };
     }
 
-    return { blocked: false, reason: "" };
+    return localModerationFallback(text);
   } catch (err) {
-    // Fail open on transient API errors / rate limits so live chat never crashes
-    console.warn("Chat moderation fallback (skipped):", err.message);
-    return { blocked: false, reason: "" };
+    // On transient API errors / rate limits, fall back to local abuse filter
+    console.warn("Chat moderation fallback (local filter):", err.message);
+    return localModerationFallback(text);
   }
 }
 
